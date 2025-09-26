@@ -59,11 +59,4 @@ public class JwkTokenApi implements JwkTokenApiDoc
 
         return ApiBody.success(signedJWT.serialize());
     }
-
-    @Override
-    @GetMapping("/jwk-set")
-    public String getJwkSet()
-    {
-        return jwkSet.toString();
-    }
 }

@@ -8,7 +8,4 @@ public interface JwkTokenApiDoc
 {
     @Operation(summary = "Generate JWK Token")
     ApiBody<String> generateJwkToken() throws Exception;
-
-    @Operation(summary = "Get JWK Set")
-    String getJwkSet();
 }
