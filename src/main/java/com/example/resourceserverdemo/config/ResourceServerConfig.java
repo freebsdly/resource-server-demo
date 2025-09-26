@@ -17,8 +17,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
 import java.io.IOException;
 
@@ -28,17 +26,12 @@ public class ResourceServerConfig
 {
 
     @Bean
-    @Order(3)
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception
+    @Order(0)
+    public SecurityFilterChain resourceServerFilterChain(HttpSecurity http) throws Exception
     {
-        // 资源服务器处理除了授权服务器和Swagger相关路径之外的所有请求
         http
-                .securityMatcher(new OrRequestMatcher(
-                        PathPatternRequestMatcher.withDefaults().matcher("/api/**")
-                ))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/login").permitAll()
-                        .requestMatchers("/api/auth/token").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(Customizer.withDefaults())
