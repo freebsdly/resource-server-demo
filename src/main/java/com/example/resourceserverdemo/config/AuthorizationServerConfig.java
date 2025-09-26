@@ -24,6 +24,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
@@ -34,6 +35,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Duration;
 import java.util.UUID;
 
 
@@ -42,16 +44,14 @@ public class AuthorizationServerConfig
 {
 
     @Bean
-    @Order(1)
+    @Order(0)
     public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http) throws Exception
     {
         // 为授权服务器配置明确的路径匹配
         http.securityMatcher(
                         new OrRequestMatcher(
                                 PathPatternRequestMatcher.withDefaults().matcher("/.well-known/**"),
-                                PathPatternRequestMatcher.withDefaults().matcher("/oauth2/**"),
-                                PathPatternRequestMatcher.withDefaults().matcher("/login/**"),
-                                PathPatternRequestMatcher.withDefaults().matcher("/error")
+                                PathPatternRequestMatcher.withDefaults().matcher("/oauth2/**")
                         ))
                 .with(new OAuth2AuthorizationServerConfigurer(), (configurer) ->
                         configurer.oidc(Customizer.withDefaults()))
@@ -62,20 +62,20 @@ public class AuthorizationServerConfig
     }
 
     @Bean
-    @Order(2)
+    @Order(1)
     public SecurityFilterChain standardSecurityFilterChain(HttpSecurity http) throws Exception
     {
+        // 必须配置, 否则会有多个anyRequest匹配
         http.securityMatcher(
                         new OrRequestMatcher(
+                                PathPatternRequestMatcher.withDefaults().matcher("/api/auth/token"),
                                 PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**"),
                                 PathPatternRequestMatcher.withDefaults().matcher("/v3/api-docs/**")
                         ))
                 .authorizeHttpRequests((authorize) -> authorize
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .anyRequest().authenticated())
-                // Form login handles the redirect to the login page from the
-                // authorization server filter chain
-                .formLogin(Customizer.withDefaults());
+                        // 放开swagger和token接口
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/api/auth/token").permitAll()
+                        .anyRequest().authenticated());
 
         return http.build();
     }
@@ -96,6 +96,10 @@ public class AuthorizationServerConfig
                 .scope(OidcScopes.PROFILE)
                 .scope("message.read")
                 .scope("message.write")
+                .tokenSettings(TokenSettings.builder()
+                        .accessTokenTimeToLive(Duration.ofMinutes(5)) // 设置access token过期时间为5分钟
+                        .refreshTokenTimeToLive(Duration.ofHours(1))  // 设置refresh token过期时间为1小时
+                        .build())
                 .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build())
                 .build();
 

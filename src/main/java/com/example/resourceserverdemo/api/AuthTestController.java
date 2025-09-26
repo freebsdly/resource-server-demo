@@ -1,31 +1,52 @@
 package com.example.resourceserverdemo.api;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth")
-public class AuthTestController {
+public class AuthTestController
+{
 
-    @GetMapping("/user")
-    public Map<String, Object> getUserInfo(@AuthenticationPrincipal Jwt jwt) {
-        Map<String, Object> userInfo = new HashMap<>();
-        userInfo.put("username", jwt.getSubject());
-        userInfo.put("authorities", jwt.getClaims());
-        userInfo.put("jwtId", jwt.getId());
-        return userInfo;
-    }
+    @Autowired
+    private JwtEncoder jwtEncoder;
 
-    @GetMapping("/principal")
-    public Authentication getPrincipal() {
-        return SecurityContextHolder.getContext().getAuthentication();
+    @PostMapping("/token")
+    public ApiBody<String> token(Authentication authentication)
+    {
+        Instant now = Instant.now();
+
+        String scope = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.joining(" "));
+
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer("self")
+                .issuedAt(now)
+                .expiresAt(now.plus(1, ChronoUnit.HOURS))
+                .subject(authentication.getName())
+                .claim("scope", scope)
+                .build();
+
+        String token = this.jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+
+        return ApiBody.success(token);
     }
 }
